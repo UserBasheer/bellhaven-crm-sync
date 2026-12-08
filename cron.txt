@@ -1,0 +1,4 @@
+# Alternative to GitHub Actions: a crontab entry on a server (edit with `crontab -e`).
+# Every day at 6:15 AM server time. The pipeline only proposes; reviewers approve in the app.
+# The flock wrapper stops two runs from overlapping.
+15 6 * * * cd /opt/bellhaven-crm-sync && CRM_TOKEN=xxxxx /usr/bin/flock -n /tmp/bellhaven.lock .venv/bin/python pipeline.py >> logs/pipeline.log 2>&1

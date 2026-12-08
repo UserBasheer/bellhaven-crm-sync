@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bellhaven CRM Review</title>
+<style>
+  :root { --ink:#1f2328; --muted:#656d76; --line:#d0d7de; --bg:#f6f8fa; --ok:#1a7f37; --err:#cf222e; --warn:#9a6700; --acc:#0969da; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 28px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-size:18px; margin:0; }
+  header .run { color:var(--muted); font-size:12px; }
+  main { max-width:1100px; margin:0 auto; padding:20px 28px 60px; }
+  nav.tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:18px; }
+  nav.tabs a { padding:8px 14px; text-decoration:none; color:var(--muted); border-bottom:2px solid transparent; }
+  nav.tabs a.on { color:var(--ink); border-color:#fd8c73; font-weight:600; }
+  .count { background:#eaeef2; border-radius:10px; padding:0 7px; font-size:12px; margin-left:4px; }
+  .flash { padding:10px 14px; border-radius:6px; margin-bottom:12px; border:1px solid; }
+  .flash.ok { background:#dafbe1; border-color:#4ac26b; } .flash.err { background:#ffebe9; border-color:#ff8182; } .flash.warn { background:#fff8c5; border-color:#d4a72c; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; margin-bottom:14px; }
+  .card .head { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .card .head h3 { margin:0; font-size:15px; flex:1; }
+  .type { font:600 11px ui-monospace, monospace; padding:2px 8px; border-radius:4px; background:#ddf4ff; color:#0550ae; }
+  .type.CHOW { background:#fbefff; color:#8250df; } .type.DUPLICATE { background:#fff1e5; color:#bc4c00; }
+  .type.CREATE { background:#dafbe1; color:#1a7f37; } .type.FLAG_UNLISTED { background:#ffebe9; color:#cf222e; }
+  .conf { font-size:11px; color:var(--muted); } .conf.medium { color:var(--warn); font-weight:600; }
+  .body { padding:12px 16px; display:grid; grid-template-columns: 1fr 1fr; gap:18px; }
+  @media (max-width: 800px) { .body { grid-template-columns: 1fr; } }
+  h4 { margin:0 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  td, th { text-align:left; padding:4px 6px; border-bottom:1px solid #eaeef2; vertical-align:top; }
+  .before { color:var(--err); text-decoration:line-through; } .after { color:var(--ok); font-weight:600; }
+  ul.ev { margin:0; padding-left:18px; } ul.ev li { margin-bottom:4px; }
+  .actions { padding:10px 16px; border-top:1px solid var(--line); display:flex; gap:8px; align-items:center; background:#fafbfc; border-radius:0 0 8px 8px; }
+  button { font:inherit; padding:5px 14px; border-radius:6px; border:1px solid var(--line); cursor:pointer; background:#fff; }
+  button.approve { background:var(--ok); color:#fff; border-color:var(--ok); } button.reject { color:var(--err); }
+  input[name=reason] { flex:1; padding:5px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  a { color:var(--acc); } .muted { color:var(--muted); } .result { font:12px ui-monospace, monospace; color:var(--muted); padding:8px 16px; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Bellhaven → CRM review queue</h1>
+    <div class="run">
+      {% if run %}Last run {{ run.started_at }} · {{ run.locations }} website locations · {{ run.accounts }} CRM accounts ·
+      {{ run.new_props }} new · {{ run.skipped }} already decided · {{ run.confident }} confident matches{% else %}No pipeline run yet{% endif %}
+    </div>
+  </div>
+  <form method="post" action="{{ url_for('run_now') }}"><button>Re-run pipeline</button></form>
+</header>
+<main>
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+
+  <nav class="tabs">
+    {% for t in tabs %}<a href="?tab={{ t }}" class="{{ 'on' if tab == t }}">{{ t|capitalize }}<span class="count">{{ counts[t] }}</span></a>{% endfor %}
+    <a href="?tab=confident" class="{{ 'on' if tab == 'confident' }}">Confident matches<span class="count">{{ run.confident if run else 0 }}</span></a>
+  </nav>
+
+  {% if tab == 'confident' %}
+    <div class="card"><div class="body" style="display:block">
+      <p class="muted">Website locations that matched exactly one CRM account with nothing to fix. No proposal needed.</p>
+      <table>
+        <tr><th>Website location</th><th>CRM account</th><th>Matched because</th></tr>
+        {% for c in run.confident_list %}
+        <tr><td>{{ c.location.name }}<br><span class="muted">{{ c.location.street }}, {{ c.location.city }} {{ c.location.state }}</span></td>
+            <td><a href="{{ crm_link(c.account_id) }}" target="_blank">{{ c.account_name }}</a></td>
+            <td>{{ c.reasons|join(', ') }}</td></tr>
+        {% endfor %}
+      </table>
+    </div></div>
+  {% endif %}
+
+  {% if tab != 'confident' and not items %}<p class="muted">Nothing here.</p>{% endif %}
+
+  {% for item in items %}{% set p = item.payload %}
+  <div class="card">
+    <div class="head">
+      <span class="type {{ p.type }}">{{ p.type }}</span>
+      <h3>{{ p.title }}</h3>
+      <span class="conf {{ p.confidence }}">{{ p.confidence }} confidence</span>
+      {% if p.account_id %}<a href="{{ crm_link(p.account_id) }}" target="_blank">CRM ↗</a>{% endif %}
+      {% if p.location %}<a href="{{ p.location.url }}" target="_blank">Website ↗</a>{% endif %}
+    </div>
+    <div class="body">
+      <div>
+        <h4>Proposed change</h4>
+        <table>
+          <tr><th>Field</th><th>Current</th><th>Proposed</th></tr>
+          {% for d in p.diff %}<tr><td>{{ d.field }}</td><td class="before">{{ d.before }}</td><td class="after">{{ d.after }}</td></tr>{% endfor %}
+        </table>
+      </div>
+      <div>
+        <h4>Evidence</h4>
+        <ul class="ev">{% for e in p.evidence %}<li>{{ e }}</li>{% endfor %}</ul>
+      </div>
+    </div>
+    {% if item.status == 'pending' %}
+    <div class="actions">
+      <form method="post" action="{{ url_for('approve', key=item.key) }}"><button class="approve">Approve &amp; write to CRM</button></form>
+      <form method="post" action="{{ url_for('reject', key=item.key) }}" style="display:flex;gap:8px;flex:1">
+        <input name="reason" placeholder="Reason for rejecting (optional)"><button class="reject">Reject</button>
+      </form>
+    </div>
+    {% else %}
+    <div class="result" style="display:flex;gap:10px;align-items:center">
+      <span style="flex:1">{{ item.status }} {{ item.decided_at or '' }} {% if item.decided_by %}by {{ item.decided_by }}{% endif %} — {{ item.result }}</span>
+      {% if item.status in ['rejected', 'failed', 'obsolete'] %}
+      <form method="post" action="{{ url_for('reopen', key=item.key) }}"><button>Reopen</button></form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</main>
+</body>
+</html>

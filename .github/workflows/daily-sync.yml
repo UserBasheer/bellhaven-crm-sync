@@ -1,0 +1,41 @@
+# Runs the matching pipeline every day. It only PROPOSES changes - nothing is written to the CRM
+# until a reviewer approves it in the review app.
+#
+# state.db (the review queue + past decisions) is committed back to the repo so the next run
+# remembers what was already approved/rejected. In production this would be a shared Postgres DB.
+name: daily-bellhaven-sync
+
+on:
+  schedule:
+    - cron: "15 11 * * *"     # 11:15 UTC = 6:15 AM US Eastern, before the sales team starts
+  workflow_dispatch: {}        # allow a manual "Run workflow" button
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bellhaven-sync        # never run two syncs at once
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Run pipeline (proposals only)
+        env:
+          CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
+        run: python pipeline.py
+      - name: Persist review queue
+        run: |
+          git config user.name "bellhaven-sync-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -f state.db
+          git commit -m "Daily sync: update review queue" || echo "No changes"
+          git push
