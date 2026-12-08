@@ -1,5 +1,14 @@
 """Central settings. Everything secret comes from environment variables."""
 import os
+from pathlib import Path
+
+# Load KEY=VALUE lines from a local .env file (git-ignored) so the token is set once, not per terminal.
+_env = Path(__file__).with_name(".env")
+if _env.exists():
+    for line in _env.read_text().splitlines():
+        if "=" in line and not line.strip().startswith("#"):
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 BASE_URL = os.environ.get(
     "BH_BASE_URL", "https://analyst-assessment-production.up.railway.app"

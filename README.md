@@ -22,7 +22,17 @@ the CRM only when a human approves it.**
 | `.github/workflows/daily-sync.yml`, `cron.txt` | Daily schedule (either one). |
 | `tests/` | 13 unit tests on synthetic data with a fake CRM (no network). |
 
-## Run it
+## Run it: one command
+
+```bash
+git clone https://github.com/UserBasheer/bellhaven-crm-sync.git && cd bellhaven-crm-sync
+./run.sh          # Mac/Linux      (Windows: run.bat)
+```
+On the first run it creates a virtual environment, installs dependencies and asks once for your CRM token
+(saved to a git-ignored `.env`). Then it refreshes the review queue and opens the app at http://127.0.0.1:5000.
+After that, `./run.sh` starts everything, and `./run.sh --no-sync` skips the pipeline and just opens the app.
+
+### Manual steps (same thing, one at a time)
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
